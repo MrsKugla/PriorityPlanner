@@ -21,6 +21,12 @@ export function chiaveData(g: Date): string {
   return `${g.getFullYear()}-${String(g.getMonth() + 1).padStart(2, "0")}-${String(g.getDate()).padStart(2, "0")}`;
 }
 
+/** Il contrario di `chiaveData`: AAAA-MM-GG → mezzanotte locale. */
+export function daChiave(chiave: string): Date {
+  const [a, m, g] = chiave.split("-").map(Number);
+  return new Date(a, m - 1, g);
+}
+
 export function giornoDopo(g: Date): Date {
   const d = new Date(g);
   d.setDate(g.getDate() + 1);

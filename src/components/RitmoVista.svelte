@@ -7,6 +7,7 @@
   } from "../lib/dati.svelte";
   import { chiaveData, etichetta, fasceDellaColonna, leggiFasce, lunedi, totaleAuto, type Fascia } from "../lib/fasce";
   import Scambio from "./Scambio.svelte";
+  import CampoData from "./CampoData.svelte";
 
   const COLONNE = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
   const NOTE_COLONNE = ["", "", "", "", "", "anche le feste seguite da un festivo", "anche le feste seguite da un feriale"];
@@ -193,8 +194,8 @@
   {:else if scheda === "feste"}
     <div class="settings">
       <form class="field-row" onsubmit={nuovaFesta}>
-        <label class="field"><span>Dal</span><input class="input" type="date" bind:value={festaDal} required /></label>
-        <label class="field"><span>Al (facoltativo)</span><input class="input" type="date" bind:value={festaAl} min={festaDal} /></label>
+        <label class="field"><span>Dal</span><CampoData bind:valore={festaDal} richiesto vuoto="Scegli" /></label>
+        <label class="field"><span>Al (facoltativo)</span><CampoData bind:valore={festaAl} min={festaDal} vuoto="Solo quel giorno" /></label>
         <label class="field grow"><span>Nome (facoltativo)</span><input class="input" bind:value={festaNome} placeholder="Es. Ferie di Natale" maxlength="40" /></label>
         <button type="submit" class="ink-button add-btn">Aggiungi</button>
       </form>

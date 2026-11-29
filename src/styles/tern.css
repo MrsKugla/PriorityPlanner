@@ -420,3 +420,23 @@
   :root[data-style=tern] :is(.list-tools, .checkin, .pick-bar, .week-note) { padding-inline: 12px; }
   :root[data-style=tern] .serie-row { padding-left: 0; }
 }
+
+/* ---------- Calendario ---------- */
+:root[data-style=tern] .month-pop { padding: 10px; border: 0; border-radius: 12px; background: light-dark(var(--tn-card), var(--tn-modal-bg)); box-shadow: var(--tn-dialog-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style=tern] .date-field .icon { width: 14px; height: 14px; color: var(--tn-t3); }
+:root[data-style=tern] .date-field.date-empty .date-text { color: var(--tn-t3); }
+:root[data-style=tern] .month-title { font-size: 13px; color: var(--tn-t1); }
+:root[data-style=tern] .month-step { width: var(--tn-h-sm); height: var(--tn-h-sm); }
+:root[data-style=tern] .month-grid th { color: var(--tn-t3); font-family: var(--tn-mono); font-size: 10px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
+:root[data-style=tern] .month-grid tr.open td { background: var(--tn-sel-bg); }
+:root[data-style=tern] .month-grid tr.open .month-day { color: var(--tn-accent-ink); }
+:root[data-style=tern] .month-day { height: 30px; border-radius: 6px; color: var(--tn-t1); font-family: var(--tn-mono); font-size: 12px; transition: background .15s var(--tn-ease); }
+:root[data-style=tern] .month-day:hover { background: var(--tn-chip); }
+:root[data-style=tern] .month-day.other { color: var(--tn-t3); }
+:root[data-style=tern] .month-day.now { color: var(--tn-accent-ink); font-weight: 600; box-shadow: var(--tn-holo); }
+:root[data-style=tern] .month-day.sel { background: var(--tn-accent-fill); color: var(--tn-on-accent); font-weight: 600; }
+:root[data-style=tern] .month-day.sel.now { box-shadow: var(--tn-holo); }
+:root[data-style=tern] .month-foot { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--tn-l1); }
+@media (pointer: coarse) {
+  :root[data-style=tern] .month-day { height: 38px; }
+}

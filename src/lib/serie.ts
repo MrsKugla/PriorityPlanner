@@ -30,7 +30,7 @@ export function occorrenze(
   if (s.inPausa || !giorni.length || !settimanaValida(s, giorni[0])) return [];
   const base = (giornoSerie: string): Attivita => ({
     id: crypto.randomUUID(), titolo: s.titolo, area: s.area, costi: { ...s.costi }, durata: s.durata,
-    scadenza: null, orarioFisso: null, giornoPreferito: null, stato: "da-pianificare", creata, posto: null, motivo: null,
+    scadenza: null, orarioFisso: null, giornoPreferito: null, stato: "da-pianificare", creata, posto: null,
     serie: s.id, giornoSerie, soloGiorno: null,
   });
   const nuove: Attivita[] = [];

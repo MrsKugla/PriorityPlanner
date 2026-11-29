@@ -6,14 +6,14 @@ import {
   chiaveData, colonnaRitmo, FASCE_FERIALI, FASCE_FESTIVE, fasceDelGiorno, fasceDellaColonna, giorniDellaSettimana, indiceSettimana,
   lunedi, totaleAuto, type Calendario, type Fascia, type Festa,
 } from "./fasce";
-import { proponi, type GiornoPiano } from "./pianificatore";
+import { nelPool, proponi, type GiornoPiano } from "./pianificatore";
 import { occorrenze } from "./serie";
 
 export type BatteriaId = Batteria["id"];
 export type AreaId = Area["id"];
 /** Costo da 0 a 3 per ogni batteria. */
 export type Costi = Record<BatteriaId, number>;
-export type StatoAttivita = "da-pianificare" | "in-settimana" | "non-ci-sta" | "fatta" | "saltata";
+export type StatoAttivita = "da-pianificare" | "in-settimana" | "fatta" | "saltata";
 /** Check-in del giorno (B5, A4): 🙂 bene, 😐 così così, 😣 Giorno no. */
 export type Umore = "bene" | "cosi" | "no";
 
@@ -38,10 +38,8 @@ export interface Attivita {
   giornoPreferito: number | null;
   stato: StatoAttivita;
   creata: string;
-  /** Dove sta nella settimana; null = da pianificare o non ci sta. */
+  /** Dove sta, in qualsiasi settimana; null = da pianificare. */
   posto: Posto | null;
-  /** Perché non ci sta (es. «gio–ven: 💪 finita»); null altrimenti. */
-  motivo: string | null;
   /** Id della serie di cui è un'occorrenza; null per le attività normali. */
   serie: string | null;
   /** «2026-11-24» (giorni) o «2026-11-23#2» (volte: lunedì#n); null per le normali. */
@@ -137,7 +135,8 @@ export interface Dati extends Calendario {
 export const FORMATO = 1;
 const CHIAVE_BROWSER = "priority-planner.dati.v1";
 const AREE_VALIDE: readonly AreaId[] = ["lavoro", "famiglia", "amici", "salute", "casa", "me"];
-const STATI_VALIDI: readonly StatoAttivita[] = ["da-pianificare", "in-settimana", "non-ci-sta", "fatta", "saltata"];
+/* «non-ci-sta» (fino alla 0.9.x) non è più valido: nei file vecchi diventa «da-pianificare»; il vecchio campo `motivo` si ignora. */
+const STATI_VALIDI: readonly StatoAttivita[] = ["da-pianificare", "in-settimana", "fatta", "saltata"];
 export const BATTERIE_IDS: readonly BatteriaId[] = ["mentale", "emotiva", "sociale", "sensoriale", "fisica"];
 
 export const costiZero = (): Costi => ({ mentale: 0, emotiva: 0, sociale: 0, sensoriale: 0, fisica: 0 });
@@ -244,7 +243,6 @@ export function leggiDati(testo: string): Dati {
       stato: STATI_VALIDI.includes(g.stato as StatoAttivita) ? (g.stato as StatoAttivita) : "da-pianificare",
       creata: typeof g.creata === "string" ? g.creata : new Date().toISOString(),
       posto: leggiPosto(g.posto),
-      motivo: typeof g.motivo === "string" ? g.motivo : null,
       serie: typeof g.serie === "string" ? g.serie : null,
       giornoSerie: typeof g.giornoSerie === "string" ? g.giornoSerie : null,
       soloGiorno: data(g.soloGiorno),
@@ -490,10 +488,14 @@ export function giorniPiano(giorni: readonly Date[], ritmo: Ritmo): GiornoPiano[
 /** Minuti dalla mezzanotte. */
 export const minutiDi = (t: Date): number => t.getHours() * 60 + t.getMinutes();
 
-/** Applica la proposta da `daGiorno` (oggi) a domenica; oggi il tempo libero parte da `adesso` (minuti).
-    Restituisce quante attività non ci stanno. */
-export function proponiSettimana(giorni: readonly Date[], daGiorno: number, ritmo: Ritmo, adesso = 0): number {
-  const esiti = proponi(giorniPiano(giorni, ritmo), daGiorno, $state.snapshot(archivio.dati.attivita) as Attivita[], archivio.dati.regole, adesso);
+/** Applica la proposta alla settimana `giorni` da `daGiorno`; nel giorno `daGiorno` il tempo libero parte da `adesso` (minuti).
+    Usa solo il pool di quella settimana (`nelPool`): le carte delle altre settimane non si muovono.
+    Chi non entra torna da pianificare. Restituisce quante restano da pianificare. */
+export function proponiSettimana(giorni: readonly Date[], daGiorno: number, ritmo: Ritmo, adesso = 0, ora = new Date()): number {
+  const chiavi = giorni.map(chiaveData);
+  const lunediOggi = chiaveData(lunedi(ora));
+  const pool = ($state.snapshot(archivio.dati.attivita) as Attivita[]).filter((a) => nelPool(a, chiavi, lunediOggi));
+  const esiti = proponi(giorniPiano(giorni, ritmo), daGiorno, pool, archivio.dati.regole, adesso);
   let fuori = 0;
   for (const a of archivio.dati.attivita) {
     const e = esiti.get(a.id);
@@ -501,11 +503,9 @@ export function proponiSettimana(giorni: readonly Date[], daGiorno: number, ritm
     if (e.tipo === "posto") {
       a.posto = { data: e.data, inizio: e.inizio, fine: e.fine, bloccato: e.bloccato, perche: e.perche };
       a.stato = "in-settimana";
-      a.motivo = null;
     } else {
       a.posto = null;
-      a.stato = "non-ci-sta";
-      a.motivo = e.motivo;
+      a.stato = "da-pianificare";
       fuori++;
     }
   }
@@ -525,7 +525,7 @@ export const umoreDi = (chiave: string): Umore => archivio.dati.checkin[chiave] 
 
 /** Cambia il check-in di oggi e ricalcola da adesso a domenica. Entrando in 😣 o uscendone si sbloccano
     le attività di oggi non ancora iniziate (non gli orari fissi); altrimenti si ricalcolano solo le proposte.
-    Restituisce quante attività non ci stanno, o -1 se non è cambiato niente. */
+    Restituisce quante restano da pianificare, o -1 se non è cambiato niente. */
 export function cambiaCheckin(umore: Umore, ora = new Date()): number {
   const d = archivio.dati;
   const chiave = chiaveData(ora);
@@ -543,7 +543,7 @@ export function cambiaCheckin(umore: Umore, ora = new Date()): number {
     for (const a of d.attivita)
       if (a.posto?.data === chiave && a.stato !== "fatta" && !a.orarioFisso && a.posto.inizio >= adesso) a.posto.bloccato = false;
   const lun = lunedi(ora);
-  return proponiSettimana(giorniDellaSettimana(lun), indiceSettimana(ora), ritmoDellaSettimana(chiaveData(lun)), adesso);
+  return proponiSettimana(giorniDellaSettimana(lun), indiceSettimana(ora), ritmoDellaSettimana(chiaveData(lun)), adesso, ora);
 }
 
 /** «Accetta tutte»: blocca le proposte di questi giorni. */
@@ -565,7 +565,6 @@ export function sposta(id: string, data: string, inizio: number): void {
   if (!a) return;
   a.posto = { data, inizio, fine: inizio + a.durata, bloccato: true, perche: "messa qui da te" };
   if (a.stato !== "fatta") a.stato = "in-settimana";
-  a.motivo = null;
   salva();
 }
 
@@ -573,7 +572,6 @@ export function togliDallaSettimana(id: string): void {
   const a = archivio.dati.attivita.find((x) => x.id === id);
   if (!a) return;
   a.posto = null;
-  a.motivo = null;
   a.stato = "da-pianificare";
   salva();
 }
@@ -646,14 +644,12 @@ export function saltaOccorrenza(id: string): void {
   if (!a) return;
   a.stato = "saltata";
   a.posto = null;
-  a.motivo = null;
   salva();
 }
 
 export function ripristinaOccorrenza(id: string): void {
   const a = archivio.dati.attivita.find((x) => x.id === id);
   if (!a) return;
-  a.motivo = null;
   if (a.orarioFisso) {
     const { data, inizio } = a.orarioFisso;
     a.stato = "in-settimana";
@@ -665,7 +661,7 @@ export function ripristinaOccorrenza(id: string): void {
   salva();
 }
 
-/** Fine settimana (B8): le non fatte delle settimane passate e quelle in «Non ci sta» tornano da pianificare.
+/** Fine settimana (B8): le non fatte delle settimane passate tornano da pianificare; le carte delle settimane future restano.
     Le occorrenze di serie scadute tornano solo se la serie recupera, altrimenti sono saltate.
     L'app non cancella niente. Restituisce quante attività sono tornate. */
 export function apriSettimana(ora = new Date()): number {
@@ -682,7 +678,6 @@ export function apriSettimana(ora = new Date()): number {
     const s = serieDi(a);
     if (s && a.giornoSerie && a.giornoSerie.slice(0, 10) < chiave) {
       a.posto = null;
-      a.motivo = null;
       if (s.recupera) {
         a.soloGiorno = null;
         a.orarioFisso = null;
@@ -691,10 +686,8 @@ export function apriSettimana(ora = new Date()): number {
       } else a.stato = "saltata";
       continue;
     }
-    const passata = a.posto && a.posto.data < chiave;
-    if (passata || a.stato === "non-ci-sta") {
+    if (a.posto && a.posto.data < chiave) {
       a.posto = null;
-      a.motivo = null;
       a.stato = "da-pianificare";
       tornate++;
     }

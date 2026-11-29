@@ -12,13 +12,13 @@
   import { chiaveData, indiceSettimana, lunedi, ora } from "../lib/fasce";
   import { formatoDurata } from "../lib/vista.svelte";
   import GiorniSerie from "./GiorniSerie.svelte";
+  import CampoData from "./CampoData.svelte";
 
   const DURATE = [15, 30, 60, 90, 120];
   const GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
   const STATI: Record<StatoAttivita, string> = {
     "da-pianificare": "Da pianificare",
     "in-settimana": "In settimana",
-    "non-ci-sta": "Non ci sta",
     fatta: "Fatta",
     saltata: "Saltata",
   };
@@ -254,7 +254,7 @@
       : vecchio && !originale?.orarioFisso
         ? { ...vecchio, fine: vecchio.inizio + durata }
         : null;
-    const stato = originale?.stato === "fatta" ? "fatta" : posto ? "in-settimana" : originale?.stato === "non-ci-sta" ? "non-ci-sta" : "da-pianificare";
+    const stato = originale?.stato === "fatta" ? "fatta" : posto ? "in-settimana" : "da-pianificare";
     salvaAttivita({
       id: originale?.id ?? nuovoId(),
       titolo: titolo.trim(),
@@ -267,7 +267,6 @@
       stato,
       creata: originale?.creata ?? new Date().toISOString(),
       posto,
-      motivo: stato === "non-ci-sta" ? (originale?.motivo ?? null) : null,
       serie: originale?.serie ?? null,
       giornoSerie: originale?.giornoSerie ?? null,
       soloGiorno: originale?.soloGiorno ?? null,
@@ -439,8 +438,8 @@
         {/if}
 
         <div class="field-row">
-          <label class="field grow"><span>Dal</span><input class="input" type="date" bind:value={sInizio} required /></label>
-          <label class="field grow"><span>Fino al</span><input class="input" type="date" bind:value={sFine} /></label>
+          <label class="field grow"><span>Dal</span><CampoData bind:valore={sInizio} richiesto /></label>
+          <label class="field grow"><span>Fino al</span><CampoData bind:valore={sFine} min={sInizio} vuoto="Senza fine" /></label>
         </div>
 
         <label class="check"><input type="checkbox" bind:checked={sPausa} /><span>In pausa</span></label>
@@ -455,7 +454,7 @@
       <div class="field-row">
         <label class="field grow">
           <span>Scadenza</span>
-          <input class="input" type="date" bind:value={scadenza} />
+          <CampoData bind:valore={scadenza} />
         </label>
         <label class="field grow">
           <span>Giorno preferito</span>
@@ -472,7 +471,7 @@
       </label>
       {#if fisso}
         <div class="field-row">
-          <label class="field grow"><span>Giorno</span><input class="input" type="date" bind:value={fissoData} required /></label>
+          <label class="field grow"><span>Giorno</span><CampoData bind:valore={fissoData} richiesto /></label>
           <label class="field grow"><span>Ora</span><input class="input" type="time" bind:value={fissoOra} step="300" required /></label>
         </div>
       {/if}

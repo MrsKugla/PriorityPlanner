@@ -49,7 +49,7 @@
   function scegli(u: Umore): void {
     const fuori = cambiaCheckin(u, new Date());
     if (fuori < 0) return;
-    esito = `Ricalcolato da adesso a domenica${fuori ? `: ${fuori} non ci ${fuori === 1 ? "sta" : "stanno"}, il motivo è in Settimana › «Non ci sta»` : ""}.`;
+    esito = `Ricalcolato da adesso a domenica${fuori ? `: ${fuori} ${fuori === 1 ? "resta" : "restano"} da pianificare` : ""}.`;
   }
 
   const tra = (min: number): string => (min < 60 ? `tra ${min} min` : `tra ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ""}`);

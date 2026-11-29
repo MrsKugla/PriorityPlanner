@@ -1,44 +1,75 @@
 <script lang="ts">
-  /* Vista Settimana (B4, B7, B8, C1): «Proponi settimana», carte proposte (tratteggiate) e bloccate (🔒),
-     «Da pianificare» e «Non ci sta». Tocca una carta per sceglierla, poi un comando o una fascia dove spostarla. */
+  /* Vista Settimana (B4, B7, B8, C1): «Proponi settimana», carte proposte (tratteggiate) e bloccate (🔒), «Da pianificare».
+     Tocca una carta per sceglierla, poi un comando o una fascia dove spostarla, anche in un'altra settimana.
+     Fase 7: frecce e calendario per qualsiasi settimana; le passate sono solo da guardare. */
+  import { untrack } from "svelte";
   import { BATTERIE, AREE } from "../lib/energia";
   import {
-    aggiungiFesta, archivio, bloccaTutte, cambiaBlocco, eliminaFesta, minutiDi, proponiSettimana, ritmoDellaSettimana,
-    scegliRitmo, segnaFatta, sposta, togliDallaSettimana, serieDi, saltaOccorrenza, type Attivita,
+    aggiungiFesta, archivio, bloccaTutte, cambiaBlocco, eliminaFesta, generaOccorrenze, minutiDi, proponiSettimana,
+    ritmoDellaSettimana, scegliRitmo, segnaFatta, sposta, togliDallaSettimana, serieDi, saltaOccorrenza, type Attivita,
   } from "../lib/dati.svelte";
+  import { nelPool } from "../lib/pianificatore";
   import { formatoDurata, passaFiltro, vista } from "../lib/vista.svelte";
   import {
-    chiaveData, etichetta, fasceDelGiorno, festaDelGiorno, festivo, giorniDellaSettimana, indiceSettimana, lunedi, ora, type Fascia,
+    chiaveData, daChiave, etichetta, fasceDelGiorno, festaDelGiorno, festivo, giorniDellaSettimana, indiceSettimana, lunedi, ora,
+    type Fascia,
   } from "../lib/fasce";
+  import Icona from "./Icona.svelte";
+  import CampoData from "./CampoData.svelte";
 
   let { onApri }: { onApri: (a: Attivita) => void } = $props();
 
   const oggi = new Date();
-  const inizio = lunedi(oggi);
-  const chiaveSettimana = chiaveData(inizio);
-  const giorni = giorniDellaSettimana(inizio);
-  const chiavi = giorni.map(chiaveData);
-  const daGiorno = indiceSettimana(oggi);
+  const chiaveOggi = chiaveData(oggi);
+  const lunediOggi = chiaveData(lunedi(oggi));
+
+  let inizio = $state(lunedi(oggi));
+  const chiaveSettimana = $derived(chiaveData(inizio));
+  const giorni = $derived(giorniDellaSettimana(inizio));
+  const chiavi = $derived(giorni.map(chiaveData));
+  const corrente = $derived(chiaveSettimana === lunediOggi);
+  /** Settimana passata: solo da guardare. */
+  const passata = $derived(chiaveSettimana < lunediOggi);
+  const daGiorno = $derived(corrente ? indiceSettimana(oggi) : 0);
 
   const nomeGiorno = new Intl.DateTimeFormat("it-IT", { weekday: "short" });
   const nomeMese = new Intl.DateTimeFormat("it-IT", { month: "long" });
-  const fine = giorni[6];
-  const titolo =
-    inizio.getMonth() === fine.getMonth()
-      ? `${inizio.getDate()}–${fine.getDate()} ${nomeMese.format(fine)}`
-      : `${inizio.getDate()} ${nomeMese.format(inizio)} – ${fine.getDate()} ${nomeMese.format(fine)}`;
+  const titolo = $derived.by(() => {
+    const fine = giorni[6];
+    const anno = inizio.getFullYear() !== oggi.getFullYear() || fine.getFullYear() !== oggi.getFullYear() ? ` ${fine.getFullYear()}` : "";
+    return inizio.getMonth() === fine.getMonth()
+      ? `${inizio.getDate()}–${fine.getDate()} ${nomeMese.format(fine)}${anno}`
+      : `${inizio.getDate()} ${nomeMese.format(inizio)} – ${fine.getDate()} ${nomeMese.format(fine)}${anno}`;
+  });
   const areaDi = (id: string) => AREE.find((a) => a.id === id)!;
   const orario = (a: Attivita) => (a.posto ? `${ora(a.posto.inizio)}–${ora(a.posto.fine)}` : "");
 
   const ritmo = $derived(ritmoDellaSettimana(chiaveSettimana));
   const inSettimana = $derived(archivio.dati.attivita.filter((a) => a.posto && chiavi.includes(a.posto.data)));
-  const daPianificare = $derived(archivio.dati.attivita.filter((a) => a.stato === "da-pianificare" && passaFiltro(a, vista.filtro)));
-  const nonCiSta = $derived(archivio.dati.attivita.filter((a) => a.stato === "non-ci-sta" && passaFiltro(a, vista.filtro)));
+  const daPianificare = $derived(
+    archivio.dati.attivita.filter((a) => a.stato === "da-pianificare" && nelPool(a, chiavi, lunediOggi) && passaFiltro(a, vista.filtro)),
+  );
   const proposte = $derived(inSettimana.filter((a) => !a.posto!.bloccato && a.stato !== "fatta").length);
 
   let scelta = $state<string | null>(null);
   let esito = $state("");
   const attivitaScelta = $derived(archivio.dati.attivita.find((a) => a.id === scelta) ?? null);
+
+  /* Le volte delle serie nascono quando apri una settimana (anche futura), mai in una passata. Idempotente. */
+  $effect(() => {
+    const lun = inizio;
+    $state.snapshot(archivio.dati.serie);
+    if (archivio.fase !== "pronto" || chiaveData(lun) < lunediOggi) return;
+    untrack(() => generaOccorrenze(lun, chiaveData(lun) === lunediOggi ? indiceSettimana(oggi) : 0));
+  });
+
+  /* La carta scelta resta scelta cambiando settimana: si può spostare in un'altra. Non in una passata. */
+  function vaiA(g: Date): void {
+    inizio = lunedi(g);
+    esito = "";
+    if (chiaveData(inizio) < lunediOggi) scelta = null;
+  }
+  const cambiaSettimana = (n: number) => vaiA(new Date(inizio.getFullYear(), inizio.getMonth(), inizio.getDate() + 7 * n));
 
   /* Carte che cominciano in una fascia, e attività lunghe che la attraversano («↳»). */
   function nellaFascia(chiave: string, f: Fascia) {
@@ -74,9 +105,9 @@
   }
 
   function proponi(): void {
-    const fuori = proponiSettimana(giorni, daGiorno, ritmo, minutiDi(new Date()));
+    const fuori = proponiSettimana(giorni, daGiorno, ritmo, corrente ? minutiDi(new Date()) : 0);
     scelta = null;
-    esito = fuori ? `${fuori} non ci ${fuori === 1 ? "sta" : "stanno"}: il motivo è in «Non ci sta».` : "Tutto pianificato.";
+    esito = fuori ? `${fuori} ${fuori === 1 ? "resta" : "restano"} da pianificare.` : "Tutto pianificato.";
   }
 
   function scegli(id: string): void {
@@ -99,18 +130,30 @@
 
 <section class="week" aria-labelledby="week-title">
   <header class="pane-head">
-    <h1 id="week-title">Settimana {titolo}</h1>
+    <div class="week-nav">
+      <h1 id="week-title">Settimana {titolo}</h1>
+      <span class="week-arrows">
+        <button type="button" class="icon-button" onclick={() => cambiaSettimana(-1)} aria-label="Settimana prima"><Icona nome="prima" /></button>
+        <button type="button" class="icon-button" onclick={() => cambiaSettimana(1)} aria-label="Settimana dopo"><Icona nome="dopo" /></button>
+        <CampoData valore={chiaveSettimana} settimana icona etichetta="Vai a un giorno" onScegli={(k) => vaiA(daChiave(k))} />
+        {#if !corrente}<button type="button" class="text-button" onclick={() => vaiA(oggi)}>Torna a oggi</button>{/if}
+      </span>
+    </div>
     <div class="head-tools">
       <label class="field-inline">
         <span class="muted">Ritmo</span>
-        <select class="input" value={ritmo.id} onchange={(e) => scegliRitmo(chiaveSettimana, e.currentTarget.value)}>
+        <select class="input" value={ritmo.id} disabled={passata} onchange={(e) => scegliRitmo(chiaveSettimana, e.currentTarget.value)}>
           {#each archivio.dati.ritmi as r (r.id)}<option value={r.id}>{r.nome}</option>{/each}
         </select>
       </label>
-      {#if proposte}
-        <button type="button" class="text-button" onclick={() => bloccaTutte(chiavi)}>Accetta tutte ({proposte})</button>
+      {#if passata}
+        <span class="muted">Settimana passata: solo da guardare.</span>
+      {:else}
+        {#if proposte}
+          <button type="button" class="text-button" onclick={() => bloccaTutte(chiavi)}>Accetta tutte ({proposte})</button>
+        {/if}
+        <button type="button" class="ink-button" onclick={proponi} disabled={archivio.fase !== "pronto"}>Proponi settimana</button>
       {/if}
-      <button type="button" class="ink-button" onclick={proponi} disabled={archivio.fase !== "pronto"}>Proponi settimana</button>
     </div>
   </header>
 
@@ -143,7 +186,7 @@
       <ul>
         {#each daPianificare as a (a.id)}
           <li>
-            <button type="button" class="tray-card" class:picked={scelta === a.id} onclick={() => scegli(a.id)} style:--tone={areaDi(a.area).colore}>
+            <button type="button" class="tray-card" class:picked={scelta === a.id} onclick={() => scegli(a.id)} disabled={passata} style:--tone={areaDi(a.area).colore}>
               <span aria-hidden="true">{areaDi(a.area).icona}</span>
               <span class="grow">{a.titolo}{#if serieDi(a)} <span aria-hidden="true">↻</span>{/if}</span>
               <span class="muted">{formatoDurata(a.durata)}</span>
@@ -153,37 +196,24 @@
           <li class="muted tray-empty">Niente da pianificare.</li>
         {/each}
       </ul>
-      {#if nonCiSta.length}
-        <h2>Non ci sta <span class="muted">{nonCiSta.length}</span></h2>
-        <ul>
-          {#each nonCiSta as a (a.id)}
-            <li>
-              <button type="button" class="tray-card" class:picked={scelta === a.id} onclick={() => scegli(a.id)} style:--tone={areaDi(a.area).colore}>
-                <span aria-hidden="true">{areaDi(a.area).icona}</span>
-                <span class="grow">{a.titolo}{#if serieDi(a)} <span aria-hidden="true">↻</span>{/if}<small>{a.motivo}</small></span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
     </aside>
 
     <div class="week-grid" class:placing={!!scelta}>
       {#each giorni as giorno, gi (chiavi[gi])}
         {@const fasce = fasceDelGiorno(giorno, archivio.dati)}
         {@const festa = festaDelGiorno(giorno, archivio.dati)}
-        <div class="day" class:today={gi === daGiorno} class:past={gi < daGiorno} class:holiday={festivo(giorno, archivio.dati)}>
+        <div class="day" class:today={chiavi[gi] === chiaveOggi} class:past={chiavi[gi] < chiaveOggi} class:holiday={festivo(giorno, archivio.dati)}>
           <h2 class="day-head">
             <span class="day-name">{nomeGiorno.format(giorno)}</span>
             <span class="day-date">{giorno.getDate()}</span>
-            {#if gi === daGiorno}<span class="today-chip">oggi</span>{/if}
+            {#if chiavi[gi] === chiaveOggi}<span class="today-chip">oggi</span>{/if}
             {#if indiceSettimana(giorno) < 5}
               <button
                 type="button"
                 class="party"
                 class:on={!!festa}
                 onclick={() => cambiaFesta(giorno)}
-                disabled={!!festa && festa.dal !== festa.al}
+                disabled={passata || (!!festa && festa.dal !== festa.al)}
                 aria-pressed={!!festa}
                 title={festa ? (festa.dal !== festa.al ? `Fa parte di «${festa.nome || "Ferie"}»: cambiala in Il mio ritmo › Feste e ferie` : "Torna giorno feriale") : "Segna come festivo"}
               >🎉</button>
@@ -214,6 +244,7 @@
                       class:picked={scelta === a.id}
                       style:--tone={areaDi(a.area).colore}
                       onclick={() => scegli(a.id)}
+                      disabled={passata}
                       aria-label="{a.titolo}{serieDi(a) ? ', si ripete' : ''}, {orario(a)}, {a.posto!.bloccato ? 'bloccata' : 'proposta'}{a.stato === 'fatta' ? ', fatta' : ''}"
                     >
                       <span class="card-top">

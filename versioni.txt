@@ -1,3 +1,18 @@
+0.10.2 - [28/11/2026]
+    - Nuovo campo data dell'app con il calendario dello stile al posto del selettore di sistema in tutte le date: scadenza, giorno dell'orario fisso, inizio e fine di una serie, feste e ferie; mostra «sab 6 dic 2026», il giorno scelto è pieno, oggi ha il bagliore, «Togli» svuota le date facoltative (file: src/components/CampoData.svelte, src/components/Calendario.svelte)
+    - Il calendario si apre sopra le finestre e resta dentro lo schermo; Esc chiude solo il calendario, non la finestra
+    - Guida del componente in docs/sviluppo.md, sezione «Calendario»
+
+0.10.1 - [28/11/2026]
+    - Il calendario per saltare a un giorno è disegnato nello stile dell'app invece del selettore di sistema: mese con frecce, la settimana aperta evidenziata come riga, oggi con il bagliore, «Oggi» in fondo; si chiude con Esc o toccando fuori (file: src/components/CalendarioMese.svelte, src/styles/base.css, src/styles/tern.css)
+
+0.10.0 - [28/11/2026]
+    - Pianificazione delle settimane future: in Settimana frecce, calendario per saltare a qualsiasi giorno e «Torna a oggi»; le settimane passate sono solo da guardare (file: src/components/Settimana.svelte, src/components/Icona.svelte)
+    - «Proponi settimana» lavora solo sulla settimana che stai guardando e prende solo le attività non ancora posizionate: le carte delle altre settimane restano dove sono; una carta si sposta in un'altra settimana scegliendola e toccando una fascia (file: src/lib/pianificatore.ts, src/lib/dati.svelte.ts)
+    - Le attività che si ripetono compaiono anche nelle settimane future, create solo quando apri quella settimana
+    - Tolto «Non ci sta»: chi non entra resta da pianificare, con un avviso «N restano da pianificare»; i file vecchi si aprono con quelle attività da pianificare
+    - In «Tutte le attività» le attività messe in settimana mostrano la data; le volte delle settimane future non compaiono (file: src/components/TutteAttivita.svelte)
+
 0.9.4 - [28/11/2026]
     - Nella barra in alto c'è la nuova icona dell'app, la stessa di Windows e Android, al posto delle cinque barrette (file: src/App.svelte, src/styles/base.css)
     - Stile Tern più deciso: il chiaro ha pannelli più chiari e caselle più scure, quindi meno slavato; lo scuro è un gradino più luminoso; testi secondari più scuri nel chiaro e più chiari nello scuro (file: src/styles/tern.css)

@@ -15,8 +15,9 @@ Stato al 25/11/2026, versione 0.8.0. Approvati i 20 punti della revisione del pi
 | 🟡 | T5 | 4 | Vista Oggi, check-in, «Giorno no» | B5, C1 | ~1,5 h |
 | 🟡 | T6 | 5 | Importa / Esporta (Kotlin su Android), provato tra tablet e telefono | D4 | ~2 h |
 | 🟡 | T7 | 6 | Attività che si ripetono (serie, «Si ripete», «Salta», ricorrenti prima delle altre) e attività lunghe in un solo blocco nella Settimana (E1) | Fase 6 A1–E1 | ~4 h |
+| 🟡 | T8 | 7 | Settimane future: frecce e calendario in Settimana, «Proponi» su qualsiasi settimana, niente più «Non ci sta» | Fase 7 | ~3 h |
 
-🟡 = scritta (0.3.0–0.8.0), in attesa della prova sul tablet. I tempi sono stime del lavoro dell'agente. Ogni fase finisce con un APK provato sul tablet e con l'installer Windows.
+🟡 = scritta (0.3.0–0.10.0), in attesa della prova sul tablet. I tempi sono stime del lavoro dell'agente. Ogni fase finisce con un APK provato sul tablet e con l'installer Windows.
 
 Già presente nel codice (versioni 0.1.0–0.7.0):
 - Progetto Tauri 2 + Svelte + TypeScript, con `versioni.txt`; 4 stili in chiaro e scuro.
@@ -40,7 +41,7 @@ flowchart LR
   A --> P
   R --> P
   P --> S[Settimana: carte proposte]
-  P --> N[Non ci sta + motivo]
+  P --> N[Da pianificare: chi non entra]
   GN[Check-in / Giorno no] -->|livelli −1| R
 ```
 
@@ -80,7 +81,7 @@ flowchart LR
 3. Una fascia accetta un'attività solo se bastano livello, totale del giorno e tempo libero.
 4. Al massimo 1 attività pesante emotiva o sociale al giorno (numero modificabile).
 5. Tra le fasce valide sceglie quella con più energia libera. Preferisce il giorno preferito e alterna le aree.
-6. Ciò che non entra va in **«Non ci sta»**, con il motivo (es. «gio–ven: 💪 finita»).
+6. Ciò che non entra resta in **«Da pianificare»**; un avviso neutro dice quante sono (es. «2 restano da pianificare»). Dalla 0.10.0 non esistono più «Non ci sta» e il motivo.
 
 Attività lunghe (B7):
 - Un'attività breve entra in una fascia se c'è tempo libero; più attività brevi possono stare nella stessa fascia.
@@ -90,7 +91,7 @@ Attività lunghe (B7):
 
 Le proposte hanno il bordo tratteggiato. Clic su una carta = la blocchi (🔒, bordo pieno): resta ferma quando chiedi una nuova proposta. Ogni carta dice in una riga «perché qui». Con gli stessi dati la proposta è sempre la stessa.
 
-A fine settimana (B8) le attività non fatte e quelle in «Non ci sta» tornano in «Da pianificare». L'app non cancella mai niente da sola; un contatore neutro dice quante sono.
+A fine settimana (B8) le attività non fatte delle settimane passate tornano in «Da pianificare»; quelle messe nelle settimane future restano dove sono. L'app non cancella mai niente da sola; un contatore neutro dice quante sono.
 
 ## Giorno no e check-in (B5)
 
@@ -112,14 +113,26 @@ Decisioni in `docs/revisione-fase-6.html` (rev. 3). Versione 0.8.0, file compati
 
 - **Serie e occorrenze** (A1, A2): una **serie** in `dati.serie` (titolo, area, costi, durata, regola, orario, inizio, fine, pausa) crea **occorrenze**, cioè `Attivita` normali con `serie` e `giornoSerie`. Una sola occorrenza per serie e giorno (per «N volte»: `lunedì#n`), anche se saltata o fatta.
 - **Regola** (B1): giorni precisi (tutti e 7 = ogni giorno), oppure N volte a settimana in giorni liberi; in più «ogni N settimane». «Ogni mese»: idea per dopo (Q1).
-- **Orario** (B2): fisso (solo con giorni precisi) = `orarioFisso` di quel giorno; libero con giorni precisi = **solo quel giorno** (vincolo nuovo, altrimenti «Non ci sta» con il motivo); libero con N volte = qualsiasi giorno, mai due della stessa serie nello stesso giorno.
+- **Orario** (B2): fisso (solo con giorni precisi) = `orarioFisso` di quel giorno; libero con giorni precisi = **solo quel giorno** (vincolo nuovo, altrimenti resta da pianificare); libero con N volte = qualsiasi giorno, mai due della stessa serie nello stesso giorno.
 - **Inizio, fine, pausa** (B3): inizio = oggi, fine facoltativa, interruttore «In pausa». **Feste e ferie** (B4): casella «Salta feste e ferie», spenta.
-- **Quando nascono** (C1): all'apertura di una settimana nuova per tutta la settimana; alla creazione o modifica di una serie da oggi a domenica. Mai giorni passati, mai settimane future. Nascono da pianificare o all'orario fisso.
+- **Quando nascono** (C1, cambiata nella Fase 7): all'apertura della settimana in corso per tutta la settimana; alla creazione o modifica di una serie da oggi a domenica; aprendo una settimana futura in Settimana, per tutta quella settimana. Mai giorni o settimane passate. Nascono da pianificare o all'orario fisso.
 - **Non fatte** (C2): a fine settimana diventano **saltate**, non tornano e niente avviso. Casella «Recupera se salti» (es. bollette): accesa = seguono il riporto di B8.
 - **Salta** (C3): per un'occorrenza solo «Salta» (stato `saltata`, libera energia), niente «Togli». Si sposta una volta toccando la carta e poi una fascia. «Salta» si annulla aprendo la serie, che mostra le volte di questa settimana, saltate comprese.
 - **Modificare** (C4): «Solo questa volta» o «Anche le prossime» (ricrea le occorrenze da oggi non fatte e non spostate a mano). «Elimina serie» toglie le future non fatte, le fatte restano.
-- **Pianificatore** (C5, Scarto): le ricorrenti passano prima. Ordine: orari fissi, bloccate, fatte e passate ferme; poi le occorrenze «solo quel giorno», poi «N volte», tra loro costo più alto prima; poi le altre attività con scadenza e costo. Con il Giorno no le attività con scadenza finiscono più facilmente in «Non ci sta».
-- **Interfaccia** (D1–D3): interruttore «Si ripete» in «Nuova attività»; giorni scelti e riassunti con una barra di 7 rettangoli L M M G V S D (accesi nel colore dell'area) con l'ora accanto («2× sett.», «ogni 2 sett.», «orario libero» nei casi senza giorni o ora). Carte con ↻ in Settimana e Oggi. In «Tutte le attività» un gruppo «Si ripetono», una riga per serie con la barra; le singole volte compaiono solo se da pianificare o in «Non ci sta». Nessun contatore di costanza (premio: idea per dopo).
+- **Pianificatore** (C5, Scarto): le ricorrenti passano prima. Ordine: orari fissi, bloccate, fatte e passate ferme; poi le occorrenze «solo quel giorno», poi «N volte», tra loro costo più alto prima; poi le altre attività con scadenza e costo. Con il Giorno no le attività con scadenza restano più facilmente da pianificare.
+- **Interfaccia** (D1–D3): interruttore «Si ripete» in «Nuova attività»; giorni scelti e riassunti con una barra di 7 rettangoli L M M G V S D (accesi nel colore dell'area) con l'ora accanto («2× sett.», «ogni 2 sett.», «orario libero» nei casi senza giorni o ora). Carte con ↻ in Settimana e Oggi. In «Tutte le attività» un gruppo «Si ripetono», una riga per serie con la barra; le singole volte compaiono solo se da pianificare, fino alla settimana in corso. Nessun contatore di costanza (premio: idea per dopo).
+
+## Settimane future (Fase 7)
+
+Decise in chat il 28/11/2026, versione 0.10.0, file compatibile (formato 1).
+
+- **Navigazione:** in Settimana frecce ‹ › e un calendario per andare a qualsiasi settimana, più «Torna a oggi». Nessun limite.
+- **Settimane passate:** solo da guardare (niente Proponi, Accetta, ritmo, 🎉; le carte non si toccano).
+- **Pool di «Proponi»:** solo le attività non ancora posizionate, più le proposte non bloccate della settimana che stai guardando, che si ricalcolano. Le carte delle altre settimane restano dove sono. Le volte di una serie entrano solo nella loro settimana.
+- **Spostare tra settimane:** tocchi una carta, cambi settimana, tocchi una fascia.
+- **Stati:** solo «da pianificare» e «in settimana» (più fatta e saltata). «Non ci sta» e il motivo sono tolti.
+- **Fine settimana:** le non fatte tornano da pianificare (B8); le volte delle serie non fatte restano saltate, salvo «Recupera se salti».
+- **Leggerezza:** le volte delle serie nascono solo per le settimane che apri; le altre settimane non pesano sul file.
 
 ## Le 6 schermate (C1)
 
@@ -132,14 +145,14 @@ Decisioni in `docs/revisione-fase-6.html` (rev. 3). Versione 0.8.0, file compati
 3. **Nuova attività**: titolo, area, durata e 5 cursori. I modelli salvati compilano i campi. Da 0.8.0 l'interruttore «Si ripete» crea una serie.
 4. **Il mio ritmo**: la griglia da colorare con il pennello.
 5. **Check-in**: 3 faccine nella riga in cima a Oggi, modificabili tutto il giorno.
-6. **Tutte le attività**: elenco completo con stato (in settimana, da pianificare, non ci sta, fatta), scadenza, filtro e ricerca. Da 0.8.0 un gruppo «Si ripetono» con una riga per serie.
+6. **Tutte le attività**: elenco completo con stato (data se è in una settimana, da pianificare, fatta), scadenza, filtro e ricerca. Da 0.8.0 un gruppo «Si ripetono» con una riga per serie.
 
 **Filtro** (C3): Tutte · 💼 Lavoro · 🏡 Personale (tutte le aree tranne Lavoro). Vale in Settimana, Oggi e Tutte le attività. È solo visivo: le attività nascoste occupano comunque la fascia, che mostra un segno grigio.
 
 ## Scelte visive (C2, D5)
 
 - Solo icone, senza il nome accanto. Il nome compare tenendo premuta l'icona o passandoci sopra, e in una sola legenda.
-- Poco testo. Niente rosso da «fallimento»: «Non ci sta» usa toni neutri.
+- Poco testo. Niente rosso da «fallimento»: ciò che non entra resta in «Da pianificare», con toni neutri.
 - Nessuna animazione brusca, nessuna notifica insistente.
 - Ogni batteria ha un colore suo. Colori e icone restano uguali in tutti e 4 gli stili.
 

@@ -11,7 +11,9 @@
       e il giorno non ha già il massimo di attività pesanti ❤️‍🩹 / 💬.
       Con `soloGiorno` l'unico giorno valido è quello. Due occorrenze della stessa serie non stanno nello stesso giorno.
    4. Tra le valide vince quella con più energia libera; il giorno preferito vale molto, la stessa area nello stesso giorno un po' meno.
-   5. Chi non entra riceve il motivo, raggruppato per giorni consecutivi («gio–ven: 💪 finita»). */
+   5. Chi non entra ha esito «fuori» e resta da programmare.
+
+   Il pool di una settimana (`nelPool`): le sue carte e le attività senza posto che non appartengono a un'altra settimana. */
 import { BATTERIE } from "./energia";
 import type { Attivita, BatteriaId, Costi, Regole } from "./dati.svelte";
 import type { Fascia } from "./fasce";
@@ -24,13 +26,10 @@ export interface GiornoPiano {
   totale: Costi;
 }
 
-export type Esito =
-  | { tipo: "posto"; data: string; inizio: number; fine: number; bloccato: boolean; perche: string }
-  | { tipo: "nonCiSta"; motivo: string };
+export type Esito = { tipo: "posto"; data: string; inizio: number; fine: number; bloccato: boolean; perche: string } | { tipo: "fuori" };
 
 const IDS = BATTERIE.map((b) => b.id) as BatteriaId[];
 const ICONA = Object.fromEntries(BATTERIE.map((b) => [b.id, b.icona])) as Record<BatteriaId, string>;
-const NOMI_GIORNO = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 
 export const pesante = (c: Costi): boolean => c.emotiva === 3 || c.sociale === 3;
 const conCuscinetto = (c: Costi): boolean => IDS.some((b) => c[b] === 3);
@@ -106,19 +105,6 @@ function posizioni(g: Giorno, durata: number): Candidato[] {
 
 const minimo = (g: Giorno, fasce: number[], b: BatteriaId) => Math.min(...fasce.map((i) => g.g.livelli[i][b]));
 
-/* Motivi raggruppati per giorni consecutivi: «lun–mer: 💪 finita · gio: nessuno spazio libero». */
-function riassumi(motivi: { giorno: number; testo: string }[]): string {
-  const parti: string[] = [];
-  for (let k = 0; k < motivi.length; ) {
-    let h = k;
-    while (h + 1 < motivi.length && motivi[h + 1].testo === motivi[k].testo && motivi[h + 1].giorno === motivi[h].giorno + 1) h++;
-    const giorni = h > k ? `${NOMI_GIORNO[motivi[k].giorno]}–${NOMI_GIORNO[motivi[h].giorno]}` : NOMI_GIORNO[motivi[k].giorno];
-    parti.push(`${giorni}: ${motivi[k].testo}`);
-    k = h + 1;
-  }
-  return parti.join(" · ");
-}
-
 const ggmm = (k: string) => `${Number(k.slice(8))}/${Number(k.slice(5, 7))}`;
 
 /** `adesso` = minuti dalla mezzanotte nel giorno `daGiorno`; 0 = tutto il giorno è ancora da pianificare. */
@@ -176,7 +162,6 @@ export function proponi(
   for (const a of daPianificare) {
     const scaduta = a.scadenza !== null && a.scadenza < giorni[daGiorno].chiave;
     let migliore: { d: number; c: Candidato; punti: number } | null = null;
-    const motivi: { giorno: number; testo: string }[] = [];
 
     // Con `soloGiorno` l'unico giorno valido è quello (fuori dalla settimana o già passato: nessun giorno).
     const unico = a.soloGiorno !== null ? (indice.get(a.soloGiorno) ?? -1) : null;
@@ -185,31 +170,11 @@ export function proponi(
     for (let d = Math.max(primo, daGiorno); d <= fino; d++) {
       const g = stato[d];
       if (a.scadenza && !scaduta && giorni[d].chiave > a.scadenza) break;
-      if (a.serie !== null && a.soloGiorno === null && g.serie.has(a.serie)) {
-        motivi.push({ giorno: d, testo: "c'è già oggi" });
-        continue;
-      }
-      const tempo = posizioni(g, a.durata);
-      if (!tempo.length) {
-        motivi.push({ giorno: d, testo: "nessuno spazio libero" });
-        continue;
-      }
-      if (pesante(a.costi) && g.pesanti >= regole.maxPesanti) {
-        motivi.push({ giorno: d, testo: "c'è già un impegno pesante" });
-        continue;
-      }
-      const finita = IDS.find((b) => g.usato[b] + a.costi[b] > g.g.totale[b]);
-      if (finita) {
-        motivi.push({ giorno: d, testo: `${ICONA[finita]} finita` });
-        continue;
-      }
-      const bassa = new Map<BatteriaId, number>();
-      for (const c of tempo) {
-        const manca = IDS.find((b) => minimo(g, c.fasce, b) < a.costi[b]);
-        if (manca) {
-          bassa.set(manca, (bassa.get(manca) ?? 0) + 1);
-          continue;
-        }
+      if (a.serie !== null && a.soloGiorno === null && g.serie.has(a.serie)) continue;
+      if (pesante(a.costi) && g.pesanti >= regole.maxPesanti) continue;
+      if (IDS.some((b) => g.usato[b] + a.costi[b] > g.g.totale[b])) continue;
+      for (const c of posizioni(g, a.durata)) {
+        if (IDS.some((b) => minimo(g, c.fasce, b) < a.costi[b])) continue;
         const punti =
           IDS.reduce((s, b) => s + (g.g.totale[b] - g.usato[b] - a.costi[b]) + (minimo(g, c.fasce, b) - a.costi[b]), 0) +
           (a.giornoPreferito === d ? 50 : 0) -
@@ -217,15 +182,10 @@ export function proponi(
           (scaduta ? 10 * d : 0);
         if (!migliore || punti > migliore.punti) migliore = { d, c, punti };
       }
-      if (bassa.size) {
-        const [b] = [...bassa].sort((x, y) => y[1] - x[1] || IDS.indexOf(x[0]) - IDS.indexOf(y[0]))[0];
-        if (!tempo.some((c) => !IDS.some((x) => minimo(g, c.fasce, x) < a.costi[x]))) motivi.push({ giorno: d, testo: `${ICONA[b]} bassa` });
-      }
     }
 
     if (!migliore) {
-      const oltre = a.scadenza && !scaduta && a.scadenza < giorni[ultimo].chiave ? ` · scade il ${ggmm(a.scadenza)}` : "";
-      esiti.set(a.id, { tipo: "nonCiSta", motivo: (riassumi(motivi) || "nessun giorno disponibile") + oltre });
+      esiti.set(a.id, { tipo: "fuori" });
       continue;
     }
     const { d, c } = migliore;
@@ -240,4 +200,15 @@ export function proponi(
     esiti.set(a.id, { tipo: "posto", data: giorni[d].chiave, inizio: c.inizio, fine: c.fine, bloccato: false, perche: perche.join(" · ") });
   }
   return esiti;
+}
+
+/** Chi entra nel calcolo della settimana `chiavi` (lun…dom), con `lunediOggi` = lunedì della settimana in corso.
+    Le carte delle altre settimane restano dove sono. Una volta di una serie senza posto appartiene alla sua settimana;
+    recuperata da una settimana passata («Recupera se salti») è libera come le altre. */
+export function nelPool(a: Attivita, chiavi: readonly string[], lunediOggi: string): boolean {
+  if (a.posto) return chiavi.includes(a.posto.data);
+  if (a.orarioFisso) return chiavi.includes(a.orarioFisso.data);
+  const g = a.giornoSerie?.slice(0, 10);
+  if (!g || g < lunediOggi) return true;
+  return g >= chiavi[0] && g <= chiavi[chiavi.length - 1];
 }

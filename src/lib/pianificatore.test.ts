@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proponi, type GiornoPiano } from "./pianificatore";
+import { nelPool, proponi, type GiornoPiano } from "./pianificatore";
 import type { Attivita, Costi, Regole } from "./dati.svelte";
 
 const C = (p: Partial<Costi> = {}): Costi => ({ mentale: 0, emotiva: 0, sociale: 0, sensoriale: 0, fisica: 0, ...p });
@@ -18,7 +18,7 @@ function att(p: Partial<Attivita>): Attivita {
   n++;
   return {
     id: p.id ?? `a${n}`, titolo: p.titolo ?? `Attività ${n}`, area: "lavoro", costi: C(), durata: 60, scadenza: null, orarioFisso: null,
-    giornoPreferito: null, stato: "da-pianificare", creata: "", posto: null, motivo: null, serie: null, giornoSerie: null, soloGiorno: null, ...p,
+    giornoPreferito: null, stato: "da-pianificare", creata: "", posto: null, serie: null, giornoSerie: null, soloGiorno: null, ...p,
   };
 }
 
@@ -30,21 +30,21 @@ describe("proponi", () => {
 
   it("rispetta il livello della fascia: un costo 3 non entra dove il livello è 2", () => {
     const e = proponi(settimana(), 0, [att({ id: "x", costi: C({ fisica: 3 }) })], REGOLE);
-    expect(e.get("x")).toEqual({ tipo: "nonCiSta", motivo: "lun–dom: 💪 bassa" });
+    expect(e.get("x")).toEqual({ tipo: "fuori" });
   });
 
-  it("rispetta il totale del giorno e spiega il motivo raggruppato per giorni", () => {
+  it("rispetta il totale del giorno", () => {
     const giorni = settimana((k, i) => giorno(k, 3, i < 3 ? 4 : 1));
     const e = proponi(giorni, 0, [att({ id: "y", costi: C({ fisica: 2 }) })], REGOLE);
     expect(e.get("y")).toMatchObject({ tipo: "posto" });
     const pieno = proponi(giorni, 3, [att({ id: "z", costi: C({ fisica: 2 }) })], REGOLE);
-    expect(pieno.get("z")).toEqual({ tipo: "nonCiSta", motivo: "gio–dom: 💪 finita" });
+    expect(pieno.get("z")).toEqual({ tipo: "fuori" });
   });
 
   it("al massimo un'attività pesante emotiva o sociale al giorno", () => {
     const giorni = [giorno(CHIAVI[0], 3, 30)];
     const e = proponi(giorni, 0, [att({ id: "p1", costi: C({ emotiva: 3 }) }), att({ id: "p2", costi: C({ sociale: 3 }) })], REGOLE);
-    expect(e.get("p2")).toEqual({ tipo: "nonCiSta", motivo: "lun: c'è già un impegno pesante" });
+    expect(e.get("p2")).toEqual({ tipo: "fuori" });
   });
 
   it("un'attività lunga occupa fasce consecutive; la pausa le interrompe", () => {
@@ -52,7 +52,7 @@ describe("proponi", () => {
     const e = proponi(giorni, 0, [att({ id: "lunga", durata: 180 })], REGOLE);
     expect(e.get("lunga")).toMatchObject({ inizio: 540, fine: 720 });
     const troppo = proponi(giorni, 0, [att({ id: "l4", durata: 240 })], REGOLE);
-    expect(troppo.get("l4")).toEqual({ tipo: "nonCiSta", motivo: "lun: nessuno spazio libero" });
+    expect(troppo.get("l4")).toEqual({ tipo: "fuori" });
   });
 
   it("più attività brevi nella stessa fascia; il cuscinetto lascia 15 minuti dopo un costo 3", () => {
@@ -66,7 +66,7 @@ describe("proponi", () => {
     const giorni = [giorno(CHIAVI[0], 2, 30)].map((g) => ({ ...g, fasce: [g.fasce[0]], livelli: [g.livelli[0]] }));
     const e = proponi(giorni, 0, [att({ id: "dopo", costi: C({ mentale: 2 }) }), att({ id: "prima", scadenza: "2026-11-23" })], REGOLE);
     expect(e.get("prima")).toMatchObject({ tipo: "posto" });
-    expect(e.get("dopo")).toMatchObject({ tipo: "nonCiSta" });
+    expect(e.get("dopo")).toEqual({ tipo: "fuori" });
     const pref = proponi(settimana(), 0, [att({ id: "ven", giornoPreferito: 4 })], REGOLE);
     expect(pref.get("ven")).toMatchObject({ data: "2026-11-27", perche: expect.stringContaining("giorno preferito") });
   });
@@ -106,20 +106,18 @@ describe("proponi", () => {
       att({ id: "palestra", serie: "s1", giornoSerie: "2026-11-26", soloGiorno: "2026-11-26", costi: C({ mentale: 1 }) }),
     ], REGOLE);
     expect(e.get("palestra")).toMatchObject({ tipo: "posto", data: "2026-11-26" });
-    expect(e.get("report")).toMatchObject({ tipo: "nonCiSta" });
+    expect(e.get("report")).toEqual({ tipo: "fuori" });
   });
 
-  it("caso 9: con giovedì pieno la serie con giorno preciso non si sposta: «gio: …»", () => {
+  it("caso 9: con giovedì pieno la serie con giorno preciso non si sposta in un altro giorno", () => {
     const giorni = settimana((k, i) => giorno(k, 2, i === 3 ? 0 : 6));
     const e = proponi(giorni, 0, [att({ id: "medicine", serie: "s1", giornoSerie: "2026-11-26", soloGiorno: "2026-11-26", costi: C({ fisica: 1 }) })], REGOLE);
-    const esito = e.get("medicine");
-    expect(esito).toMatchObject({ tipo: "nonCiSta" });
-    expect(esito?.tipo === "nonCiSta" && esito.motivo.startsWith("gio: ")).toBe(true);
+    expect(e.get("medicine")).toEqual({ tipo: "fuori" });
   });
 
-  it("soloGiorno fuori dalla settimana: nessun giorno disponibile", () => {
+  it("soloGiorno fuori dalla settimana: non entra", () => {
     const e = proponi(settimana(), 0, [att({ id: "x", serie: "s1", soloGiorno: "2026-12-10" })], REGOLE);
-    expect(e.get("x")).toEqual({ tipo: "nonCiSta", motivo: "nessun giorno disponibile" });
+    expect(e.get("x")).toEqual({ tipo: "fuori" });
   });
 
   it("ignora le occorrenze saltate: niente posto e niente esito, nemmeno se hanno un posto", () => {
@@ -136,10 +134,37 @@ describe("proponi", () => {
     expect(dati[0]).not.toBe(dati[1]);
   });
 
-  it("la serie già presente in un giorno (anche fissa) non ci torna: «c'è già oggi»", () => {
+  it("la serie già presente in un giorno (anche fissa) non ci torna", () => {
     const giorni = [giorno(CHIAVI[0], 2, 30)];
     const fissa = att({ id: "f", serie: "corsa", orarioFisso: { data: CHIAVI[0], inizio: 540 } });
     const e = proponi(giorni, 0, [fissa, att({ id: "c2", serie: "corsa" })], REGOLE);
-    expect(e.get("c2")).toEqual({ tipo: "nonCiSta", motivo: "lun: c'è già oggi" });
+    expect(e.get("c2")).toEqual({ tipo: "fuori" });
+  });
+});
+
+describe("nelPool", () => {
+  const PROSSIMA = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"];
+  const oggi = CHIAVI[0];
+  const posto = (data: string) => ({ data, inizio: 540, fine: 600, bloccato: false, perche: "" });
+
+  it("proponendo la settimana prossima non prende le carte di questa", () => {
+    expect(nelPool(att({ posto: posto("2026-11-26") }), PROSSIMA, oggi)).toBe(false);
+    expect(nelPool(att({ posto: posto("2026-12-02") }), PROSSIMA, oggi)).toBe(true);
+    expect(nelPool(att({ orarioFisso: { data: "2026-11-26", inizio: 600 } }), PROSSIMA, oggi)).toBe(false);
+  });
+
+  it("le attività senza posto entrano in qualsiasi settimana", () => {
+    expect(nelPool(att({}), PROSSIMA, oggi)).toBe(true);
+    expect(nelPool(att({}), CHIAVI, oggi)).toBe(true);
+  });
+
+  it("una volta di una serie entra solo nella sua settimana, salvo se recuperata da una passata", () => {
+    const palestra = att({ serie: "s1", giornoSerie: "2026-12-03" });
+    const corsa = att({ serie: "s2", giornoSerie: "2026-11-30#1" });
+    expect(nelPool(palestra, CHIAVI, oggi)).toBe(false);
+    expect(nelPool(palestra, PROSSIMA, oggi)).toBe(true);
+    expect(nelPool(corsa, CHIAVI, oggi)).toBe(false);
+    expect(nelPool(corsa, PROSSIMA, oggi)).toBe(true);
+    expect(nelPool(att({ serie: "s3", giornoSerie: "2026-11-18" }), PROSSIMA, oggi)).toBe(true);
   });
 });

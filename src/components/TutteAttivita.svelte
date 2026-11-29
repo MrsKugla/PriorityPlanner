@@ -1,19 +1,20 @@
 <script lang="ts">
   /* «Tutte le attività» (C1): elenco completo con stato, scadenza, ricerca e filtro (C3).
-     Fase 6: in cima il gruppo «Si ripetono» (una riga per serie); le singole volte compaiono solo se da pianificare o non ci stanno. */
+     Fase 6: in cima il gruppo «Si ripetono» (una riga per serie); le singole volte compaiono solo se da pianificare,
+     e non quelle delle settimane future (nascono quando apri quella settimana). */
   import { AREE, BATTERIE } from "../lib/energia";
   import { archivio, segnaFatta, serieDi, type Attivita, type Serie, type StatoAttivita } from "../lib/dati.svelte";
   import { formatoDurata, passaFiltro, vista } from "../lib/vista.svelte";
   import Icona from "./Icona.svelte";
   import FiltroAree from "./FiltroAree.svelte";
   import GiorniSerie from "./GiorniSerie.svelte";
+  import { chiaveData, lunedi } from "../lib/fasce";
 
   let { onApri, onApriSerie }: { onApri: (a: Attivita | null) => void; onApriSerie: (s: Serie) => void } = $props();
 
   const STATI: Record<StatoAttivita, string> = {
     "da-pianificare": "Da pianificare",
     "in-settimana": "In settimana",
-    "non-ci-sta": "Non ci sta",
     fatta: "Fatta",
     saltata: "Saltata",
   };
@@ -23,8 +24,10 @@
   let ricerca = $state("");
   let ordine = $state<"scadenza" | "titolo" | "recenti">("scadenza");
 
-  /* Le singole volte di una serie stanno qui solo se aspettano di essere messe (da pianificare o non ci stanno). */
-  const inElenco = (a: Attivita): boolean => !serieDi(a) || a.stato === "da-pianificare" || a.stato === "non-ci-sta";
+  /* Le singole volte di una serie stanno qui solo se aspettano di essere messe, fino a questa settimana. */
+  const lun = lunedi(new Date());
+  const prossimoLunedi = chiaveData(new Date(lun.getFullYear(), lun.getMonth(), lun.getDate() + 7));
+  const inElenco = (a: Attivita): boolean => !serieDi(a) || (a.stato === "da-pianificare" && (a.giornoSerie ?? "") < prossimoLunedi);
   const passaServie = (s: Serie): boolean => (vista.filtro === "tutte" ? true : vista.filtro === "lavoro" ? s.area === "lavoro" : s.area !== "lavoro");
   const corrisponde = (titolo: string): boolean => {
     const testo = ricerca.trim().toLowerCase();
@@ -122,7 +125,7 @@
             <span class="task-meta task-due" class:late={a.scadenza && a.scadenza < oggi && a.stato !== "fatta"}>
               {a.scadenza ? `entro ${giorno.format(new Date(a.scadenza + "T12:00"))}` : ""}
             </span>
-            <span class="task-state" data-stato={a.stato}>{STATI[a.stato]}</span>
+            <span class="task-state" data-stato={a.stato}>{a.stato === "in-settimana" && a.posto ? giorno.format(new Date(a.posto.data + "T12:00")) : STATI[a.stato]}</span>
           </button>
         </li>
       {/each}
