@@ -305,6 +305,10 @@
 :root[data-style=tern] .slot-drop { border: 1px dashed rgb(from var(--tn-accent) r g b / 60%); background: rgb(from var(--tn-accent) r g b / 7%); }
 :root[data-style=tern] .slot-drop:hover,
 :root[data-style=tern] .slot-drop:focus-visible { background: rgb(from var(--tn-accent) r g b / 15%); }
+:root[data-style=tern] .slot { transition: box-shadow .3s var(--tn-out); }
+:root[data-style=tern] .week-grid .slot.pressing { box-shadow: var(--tn-holo-soft), 0 0 18px rgb(from var(--tn-accent) r g b / 35%); }
+:root[data-style=tern] .dialog-where { font-size: 12.5px; color: var(--tn-t3); }
+:root[data-style=tern] .dialog-where strong { color: var(--tn-accent-ink); }
 :root[data-style=tern] .card { gap: 1px; padding: 5px 8px 6px; border-radius: 6px; }
 :root[data-style=tern] .card-top { gap: 5px; }
 :root[data-style=tern] .card-area { font-size: 12px; }

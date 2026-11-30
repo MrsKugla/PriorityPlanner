@@ -1,3 +1,9 @@
+0.11.0 - [30/11/2026]
+    - In Settimana tieni premuto uno slot vuoto (o clic destro col mouse) per creare un'attività già messa lì: nasce bloccata con «messa qui da te», e in cima alla finestra si vede dove andrà; annullando non si crea niente (file: src/components/Settimana.svelte, src/components/AttivitaDialog.svelte)
+    - Con «Si ripete» la serie parte da quel giorno e la volta di quel giorno va nello slot; con «Orario fisso» vale l'orario fisso, già compilato con giorno e ora dello slot (file: src/lib/dati.svelte.ts)
+    - Mentre tieni premuto lo slot si accende piano; scorrere la griglia non apre la finestra; nelle settimane passate non succede niente
+    - «Il mio ritmo» sul tablet si scorre col dito: un tocco colora una casella, trascinare per colorare resta per mouse e penna (file: src/components/RitmoVista.svelte, src/styles/base.css)
+
 0.10.3 - [29/11/2026]
     - Icona Android corretta: sfondo ardesia come la piastrella invece del bianco, disegno rimpicciolito dentro la maschera del launcher (rotonda o squadrata) invece di uscire dai bordi (file: src-tauri/app-icon-fg.svg, src-tauri/app-icon.json)
     - Icone rigenerate da un solo manifest per Windows, Android e iOS; istruzioni in docs/sviluppo.md («Cambiare l'icona dell'app»), anche nel messaggio d'errore della build Android (file: build-android-alt.ps1)

@@ -7,6 +7,7 @@
   import {
     aggiungiFesta, archivio, bloccaTutte, cambiaBlocco, eliminaFesta, generaOccorrenze, minutiDi, proponiSettimana,
     ritmoDellaSettimana, scegliRitmo, segnaFatta, sposta, togliDallaSettimana, serieDi, saltaOccorrenza, type Attivita,
+    type PostoNuovo,
   } from "../lib/dati.svelte";
   import { nelPool } from "../lib/pianificatore";
   import { formatoDurata, passaFiltro, vista } from "../lib/vista.svelte";
@@ -17,7 +18,7 @@
   import Icona from "./Icona.svelte";
   import CampoData from "./CampoData.svelte";
 
-  let { onApri }: { onApri: (a: Attivita) => void } = $props();
+  let { onApri, onNuovaQui }: { onApri: (a: Attivita) => void; onNuovaQui: (posto: PostoNuovo) => void } = $props();
 
   const oggi = new Date();
   const chiaveOggi = chiaveData(oggi);
@@ -126,6 +127,44 @@
     if (!festa) aggiungiFesta(k, k, "");
     else if (festa.dal === festa.al) eliminaFesta(festa.id);
   }
+
+  /* Fase 8: tieni premuto (500 ms) o clic destro sulla zona vuota di uno slot = «Nuova attività» già messa lì.
+     Non nelle settimane passate, non con una carta scelta (vale il tocco), non sulle carte.
+     Se il dito si sposta più di 10 px è uno scorrimento. */
+  const PRESSIONE_MS = 500;
+  const TOLLERANZA_PX = 10;
+  let premuto = $state<string | null>(null);
+  let pressione: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+  let ultimaApertura = 0;
+  const puoCreare = $derived(!passata && !scelta && archivio.fase === "pronto");
+  const suCarta = (e: Event): boolean => !!(e.target as Element).closest(".card, .card-cont, .hidden-mark");
+
+  function apriQui(chiave: string, f: Fascia): void {
+    annullaPressione();
+    ultimaApertura = Date.now();
+    onNuovaQui({ data: chiave, inizio: f.inizio, fine: f.fine });
+  }
+  function iniziaPressione(e: PointerEvent, chiave: string, f: Fascia): void {
+    if (!puoCreare || !e.isPrimary || e.button !== 0 || suCarta(e)) return;
+    annullaPressione();
+    premuto = `${chiave}|${f.inizio}`;
+    pressione = { x: e.clientX, y: e.clientY, timer: setTimeout(() => apriQui(chiave, f), PRESSIONE_MS) };
+  }
+  function muoviPressione(e: PointerEvent): void {
+    if (pressione && Math.hypot(e.clientX - pressione.x, e.clientY - pressione.y) > TOLLERANZA_PX) annullaPressione();
+  }
+  function annullaPressione(): void {
+    if (pressione) clearTimeout(pressione.timer);
+    pressione = null;
+    premuto = null;
+  }
+  /* Clic destro (mouse). Su Android anche il tieni premuto manda «contextmenu»: una sola apertura per pressione. */
+  function menuContestuale(e: MouseEvent, chiave: string, f: Fascia): void {
+    if (!puoCreare || suCarta(e)) return;
+    e.preventDefault();
+    if (Date.now() - ultimaApertura > 1000) apriQui(chiave, f);
+  }
+  $effect(() => () => annullaPressione());
 </script>
 
 <section class="week" aria-labelledby="week-title">
@@ -227,7 +266,18 @@
               {#if blocco.pausa}
                 <li class="pause" aria-label="Pausa">pausa {ora(blocco.pausa.da)}–{ora(blocco.pausa.a)}</li>
               {/if}
-              <li class="slot" class:has-cards={blocco.voci.length > 0} style:--span={Math.max(1, (fascia.fine - fascia.inizio) / 60)}>
+              <li
+                class="slot"
+                class:has-cards={blocco.voci.length > 0}
+                class:pressing={premuto === `${chiavi[gi]}|${fascia.inizio}`}
+                style:--span={Math.max(1, (fascia.fine - fascia.inizio) / 60)}
+                onpointerdown={(e) => iniziaPressione(e, chiavi[gi], intervallo)}
+                onpointermove={muoviPressione}
+                onpointerup={annullaPressione}
+                onpointercancel={annullaPressione}
+                onpointerleave={annullaPressione}
+                oncontextmenu={(e) => menuContestuale(e, chiavi[gi], intervallo)}
+              >
                 {#if scelta}
                   <button type="button" class="slot-drop" onclick={() => mettiQui(chiavi[gi], fascia)} aria-label="Metti {attivitaScelta?.titolo} {nomeGiorno.format(giorno)} {etichetta(intervallo)}"></button>
                 {/if}

@@ -3,8 +3,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Area, Batteria } from "./energia";
 import {
-  chiaveData, colonnaRitmo, FASCE_FERIALI, FASCE_FESTIVE, fasceDelGiorno, fasceDellaColonna, giorniDellaSettimana, indiceSettimana,
-  lunedi, totaleAuto, type Calendario, type Fascia, type Festa,
+  chiaveData, colonnaRitmo, daChiave, FASCE_FERIALI, FASCE_FESTIVE, fasceDelGiorno, fasceDellaColonna, giorniDellaSettimana,
+  indiceSettimana, lunedi, totaleAuto, type Calendario, type Fascia, type Festa,
 } from "./fasce";
 import { nelPool, proponi, type GiornoPiano } from "./pianificatore";
 import { occorrenze } from "./serie";
@@ -566,6 +566,25 @@ export function sposta(id: string, data: string, inizio: number): void {
   a.posto = { data, inizio, fine: inizio + a.durata, bloccato: true, perche: "messa qui da te" };
   if (a.stato !== "fatta") a.stato = "in-settimana";
   salva();
+}
+
+/** Lo slot da cui nasce una «Nuova attività» (Fase 8, tieni premuto in Settimana). `fine` è la fine della fascia,
+    solo da mostrare: la carta finisce a inizio + durata. */
+export interface PostoNuovo {
+  data: string;
+  inizio: number;
+  fine: number;
+}
+
+/** Serie nuova creata da uno slot: la sua volta di quel giorno (o, per «N volte», la prima di quella settimana)
+    va nello slot come se l'avessi spostata a mano. Se la regola non ha una volta lì, non fa niente. */
+export function mettiVoltaQui(serieId: string, data: string, inizio: number, ora = new Date()): void {
+  const lun = chiaveData(lunedi(daChiave(data)));
+  const lunOggi = chiaveData(lunedi(ora));
+  if (lun >= lunOggi) generaOccorrenze(daChiave(lun), lun === lunOggi ? indiceSettimana(ora) : 0);
+  const libere = archivio.dati.attivita.filter((a) => a.serie === serieId && a.stato === "da-pianificare" && !a.posto && !a.orarioFisso);
+  const volta = libere.find((a) => a.giornoSerie === data) ?? libere.find((a) => a.giornoSerie?.startsWith(`${lun}#`));
+  if (volta) sposta(volta.id, data, inizio);
 }
 
 export function togliDallaSettimana(id: string): void {

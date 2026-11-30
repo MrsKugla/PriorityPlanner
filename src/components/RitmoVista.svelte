@@ -32,16 +32,31 @@
     ritmo.livelli[c][i][batteria] = pennello;
     salva();
   }
+  /* Mouse e penna: premi e trascina per colorare. Dito: un dito scorre la griglia, un tocco (spostamento ≤ 10 px)
+     colora una casella quando alzi il dito; trascinare col dito non colora. */
+  let tocco: { x: number; y: number; el: Element } | null = null;
   function inizia(e: PointerEvent): void {
     if (!(e.target as Element).closest("[data-cella]")) return;
+    if (e.pointerType === "touch") {
+      tocco = { x: e.clientX, y: e.clientY, el: e.target as Element };
+      return;
+    }
     dipingo = true;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dipingi(e.target as Element);
   }
   function muovi(e: PointerEvent): void {
+    if (tocco && Math.hypot(e.clientX - tocco.x, e.clientY - tocco.y) > 10) tocco = null;
     if (dipingo) dipingi(document.elementFromPoint(e.clientX, e.clientY));
   }
-  const ferma = () => (dipingo = false);
+  function alza(): void {
+    if (tocco) dipingi(tocco.el);
+    ferma();
+  }
+  function ferma(): void {
+    dipingo = false;
+    tocco = null;
+  }
 
   function nuovoRitmo(): void {
     ritmoId = copiaRitmo(ritmo, `${ritmo.nome} (copia)`).id;
@@ -152,7 +167,7 @@
     </div>
 
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="rhythm-grid" style:--tone={coloreBatteria} onpointerdown={inizia} onpointermove={muovi} onpointerup={ferma} onpointercancel={ferma}>
+    <div class="rhythm-grid" style:--tone={coloreBatteria} onpointerdown={inizia} onpointermove={muovi} onpointerup={alza} onpointercancel={ferma}>
       {#each COLONNE as nome, c (nome)}
         {@const fasce = fasceDellaColonna(c, archivio.dati)}
         {@const visibili = fasce.map((_, i) => ritmo.livelli[c][i][batteria])}
@@ -190,7 +205,7 @@
         </div>
       {/each}
     </div>
-    <p class="rhythm-hint">Scegli una batteria e un livello, poi tocca o trascina sulle caselle. Il totale vuoto vale il 40% della colonna; scrivi un numero per cambiarlo. Una festa in settimana usa la colonna Sab se il giorno dopo è festivo, altrimenti Dom.</p>
+    <p class="rhythm-hint">Scegli una batteria e un livello, poi tocca le caselle (col mouse puoi anche trascinare). Il totale vuoto vale il 40% della colonna; scrivi un numero per cambiarlo. Una festa in settimana usa la colonna Sab se il giorno dopo è festivo, altrimenti Dom.</p>
   {:else if scheda === "feste"}
     <div class="settings">
       <form class="field-row" onsubmit={nuovaFesta}>

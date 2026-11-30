@@ -339,6 +339,10 @@ button:disabled { opacity: .38; cursor: default; }
 
 .task-sheet { width: min(600px, calc(100vw - 28px)); overflow-y: auto; overscroll-behavior: contain; }
 .task-form h2 { margin: 0 0 18px; font-family: var(--display); font-size: 26px; letter-spacing: -.02em; }
+/* Fase 8: dove andrà l'attività aperta da uno slot. */
+.task-form h2:has(+ .dialog-where) { margin-bottom: 4px; }
+.dialog-where { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+.dialog-where strong { color: var(--ink); font-weight: 600; }
 .task-form .dialog-actions { flex-wrap: wrap; }
 .danger { color: color-mix(in srgb, #b4442f 80%, var(--ink)); }
 .pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -409,6 +413,9 @@ button:disabled { opacity: .38; cursor: default; }
 .past .slot { opacity: .62; }
 .slot-drop { position: absolute; inset: 0; z-index: 2; border: 2px dashed color-mix(in srgb, var(--signal) 70%, transparent); border-radius: inherit; background: color-mix(in srgb, var(--signal) 8%, transparent); cursor: copy; }
 .slot-drop:hover, .slot-drop:focus-visible { background: color-mix(in srgb, var(--signal) 22%, transparent); outline: none; }
+/* Fase 8: tieni premuto uno slot. Niente selezione del testo né menu del sistema; lo slot si accende piano. */
+.slot { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: box-shadow .3s var(--ease-out); }
+.slot.pressing { box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal) 70%, transparent), 0 0 14px color-mix(in srgb, var(--signal) 35%, transparent); }
 .card { display: grid; gap: 2px; width: 100%; padding: 6px 8px; border: 1.5px solid color-mix(in srgb, var(--tone) 55%, var(--hairline)); border-radius: calc(var(--radius-slot) + 2px); background: color-mix(in srgb, var(--tone) 16%, var(--glass-strong)); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .3s var(--ease-press); }
 .card:active { transform: scale(.97); }
 .card.proposed { border-style: dashed; background: color-mix(in srgb, var(--tone) 8%, transparent); }
@@ -469,7 +476,7 @@ button:disabled { opacity: .38; cursor: default; }
 .brush .dot-pick { width: 52px; }
 .rhythm-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(104px, 1fr)); align-items: start; gap: 8px; padding: 0 16px 8px; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .rhythm-col { display: flex; flex-direction: column; gap: 4px; }
-.rhythm-cell { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-slot); background: color-mix(in srgb, var(--tone) calc(var(--lv) * 28%), var(--well)); color: var(--ink); font: inherit; cursor: crosshair; touch-action: none; transition: background .15s var(--ease-out); }
+.rhythm-cell { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-slot); background: color-mix(in srgb, var(--tone) calc(var(--lv) * 28%), var(--well)); color: var(--ink); font: inherit; cursor: crosshair; touch-action: pan-x pan-y; transition: background .15s var(--ease-out); }
 .rhythm-cell b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .rhythm-cell:focus-visible { outline: 3px solid var(--signal); outline-offset: 1px; }
 .rhythm-total { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 2px 0; font-size: 13px; }

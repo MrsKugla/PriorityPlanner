@@ -71,7 +71,7 @@
     {:else if vista.schermata === "tutte"}
       <TutteAttivita onApri={(a) => attivita.apri(a)} onApriSerie={(s) => attivita.apriSerie(s)} />
     {:else}
-      <Settimana onApri={(a) => attivita.apri(a)} />
+      <Settimana onApri={(a) => attivita.apri(a)} onNuovaQui={(p) => attivita.apri(null, p)} />
     {/if}
   </main>
 </div>

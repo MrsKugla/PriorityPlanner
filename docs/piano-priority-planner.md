@@ -134,6 +134,18 @@ Decise in chat il 28/11/2026, versione 0.10.0, file compatibile (formato 1).
 - **Fine settimana:** le non fatte tornano da pianificare (B8); le volte delle serie non fatte restano saltate, salvo «Recupera se salti».
 - **Leggerezza:** le volte delle serie nascono solo per le settimane che apri; le altre settimane non pesano sul file.
 
+## Nuova attività da uno slot (Fase 8)
+
+Opzione 2, scelta da Benedetta il 30/11/2026. Versione 0.11.0, file compatibile.
+
+- **Gesto:** in Settimana tieni premuto (circa mezzo secondo) la zona vuota di uno slot, oppure clic destro col mouse. Si apre «Nuova attività» con in cima dove andrà (es. «mar 2 dic · 19–20»).
+- **Salvando** l'attività nasce in quello slot come se l'avessi spostata a mano: bloccata 🔒, «messa qui da te», inizio della fascia, lunga quanto la sua durata. Non è un orario fisso: si sposta, sblocca o toglie come le altre. Annullando non nasce niente.
+- **Orario fisso** acceso nella finestra: vale l'orario fisso, non lo slot (giorno e ora sono già compilati con quelli dello slot).
+- **Si ripete** acceso: serie con il giorno dello slot e «Dal» = quel giorno, orario libero. La volta di quel giorno nasce nello slot, bloccata; le altre settimane le mette «Proponi». Con un'ora fissa nella serie vale l'ora fissa.
+- **Dove non vale:** settimane passate, mentre una carta è scelta (vale il tocco normale), sopra una carta, in «Il mio ritmo».
+- **Tocco:** se il dito si sposta di più di circa 10 px è uno scorrimento e non apre niente; niente menu del sistema né selezione del testo; lo slot si accende piano mentre tieni premuto.
+- **Tastiera:** nessuna scorciatoia, scelta di Benedetta; da tastiera si usa «Nuova» con «Orario fisso».
+
 ## Le 6 schermate (C1)
 
 1. **Settimana**: la vista principale, griglia di 7 giorni per fasce.

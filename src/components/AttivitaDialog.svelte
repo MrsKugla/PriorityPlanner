@@ -2,14 +2,15 @@
   /* «Nuova attività» e modifica (C1): titolo, area, durata e 5 costi con le sole icone; vincoli di tempo facoltativi.
      Un modello salvato compila titolo, area, durata e costi.
      Fase 6: l'interruttore «Si ripete» crea una serie; l'occorrenza di una serie si modifica «Solo questa volta» o
-     «Anche le prossime»; `apriSerie` apre la serie stessa, con le volte di questa settimana. */
+     «Anche le prossime»; `apriSerie` apre la serie stessa, con le volte di questa settimana.
+     Fase 8: `apri(null, posto)` da uno slot di Settimana; l'attività (o la volta di quel giorno della serie) nasce lì. */
   import { AREE, BATTERIE } from "../lib/energia";
   import {
-    archivio, costiZero, eliminaAttivita, eliminaModello, eliminaSerie, nuovoId, ripristinaOccorrenza, salvaAttivita, salvaModello,
-    salvaSerie, serieDi,
-    type Attivita, type AreaId, type Costi, type Serie, type StatoAttivita,
+    archivio, costiZero, eliminaAttivita, eliminaModello, eliminaSerie, mettiVoltaQui, nuovoId, ripristinaOccorrenza, salvaAttivita,
+    salvaModello, salvaSerie, serieDi,
+    type Attivita, type AreaId, type Costi, type PostoNuovo, type Serie, type StatoAttivita,
   } from "../lib/dati.svelte";
-  import { chiaveData, indiceSettimana, lunedi, ora } from "../lib/fasce";
+  import { chiaveData, daChiave, etichetta, indiceSettimana, lunedi, ora } from "../lib/fasce";
   import { formatoDurata } from "../lib/vista.svelte";
   import GiorniSerie from "./GiorniSerie.svelte";
   import CampoData from "./CampoData.svelte";
@@ -44,6 +45,9 @@
   let nomeModello = $state("");
   let modelloScelto = $state("");
   let confermaElimina = $state(false);
+  /** Slot da cui è stata aperta (Fase 8); null = aperta da «Nuova» o da una carta. */
+  let postoQui = $state<PostoNuovo | null>(null);
+  const doveQui = $derived(postoQui ? `${giornoBreve.format(daChiave(postoQui.data))} · ${etichetta(postoQui)}` : "");
 
   /* Serie */
   let ripete = $state(false);
@@ -64,6 +68,8 @@
   const minutiInOra = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const areaDi = (id: string) => AREE.find((a) => a.id === id)!;
   const serieVisibile = $derived(modo === "occorrenza" || modo === "serie" || (modo === "nuova" && ripete));
+  /* Un orario fisso (attività) o un'ora fissa (serie) vale al posto dello slot. */
+  const fissoVince = $derived(ripete ? !sOraLibera && sTipo === "giorni" : fisso);
   /* Forma della serie in costruzione: alimenta GiorniSerie e la serie salvata (ora in minuti, null = libero). */
   const forma = $derived.by(() => {
     const [h, m] = sOra.split(":").map(Number);
@@ -128,6 +134,7 @@
     confermaElimina = false;
     scegliAmbito = false;
     errore = "";
+    postoQui = null;
   }
 
   function mostra(): void {
@@ -135,7 +142,7 @@
     campoTitolo.focus();
   }
 
-  export function apri(attivita: Attivita | null = null): void {
+  export function apri(attivita: Attivita | null = null, posto: PostoNuovo | null = null): void {
     azzera();
     originale = attivita;
     serieOrig = null;
@@ -158,6 +165,13 @@
       fisso = !!attivita?.orarioFisso;
       fissoData = attivita?.orarioFisso?.data ?? "";
       fissoOra = attivita?.orarioFisso ? minutiInOra(attivita.orarioFisso.inizio) : "09:00";
+    }
+    if (posto && !attivita) {
+      postoQui = posto;
+      sGiorni = [indiceSettimana(daChiave(posto.data))];
+      sInizio = posto.data;
+      fissoData = posto.data;
+      fissoOra = minutiInOra(posto.inizio % 1440);
     }
     mostra();
   }
@@ -223,7 +237,9 @@
     if (modo === "nuova" && ripete) {
       errore = controllaSerie();
       if (errore) return;
-      salvaSerie(costruisciSerie(), "nuova");
+      const s = costruisciSerie();
+      salvaSerie(s, "nuova");
+      if (postoQui && !fissoVince) mettiVoltaQui(s.id, postoQui.data, postoQui.inizio);
       salvaModelloSeServe();
       finestra.close();
     } else if (modo === "occorrenza") {
@@ -251,9 +267,11 @@
     const vecchio = originale?.posto ?? null;
     const posto = orarioFisso
       ? { data: orarioFisso.data, inizio: orarioFisso.inizio, fine: orarioFisso.inizio + durata, bloccato: true, perche: "orario fisso" }
-      : vecchio && !originale?.orarioFisso
-        ? { ...vecchio, fine: vecchio.inizio + durata }
-        : null;
+      : !originale && postoQui
+        ? { data: postoQui.data, inizio: postoQui.inizio, fine: postoQui.inizio + durata, bloccato: true, perche: "messa qui da te" }
+        : vecchio && !originale?.orarioFisso
+          ? { ...vecchio, fine: vecchio.inizio + durata }
+          : null;
     const stato = originale?.stato === "fatta" ? "fatta" : posto ? "in-settimana" : "da-pianificare";
     salvaAttivita({
       id: originale?.id ?? nuovoId(),
@@ -322,6 +340,11 @@
 <dialog class="sheet glass task-sheet" bind:this={finestra} aria-labelledby="attivita-titolo">
   <form class="task-form" onsubmit={conferma}>
     <h2 id="attivita-titolo">{modo === "serie" ? "Modifica serie" : modo === "nuova" ? "Nuova attività" : "Modifica attività"}</h2>
+    {#if postoQui}
+      <p class="dialog-where" role="status">
+        {#if fissoVince}<s>{doveQui}</s> · vale l'orario fisso{:else}Andrà in <strong>{doveQui}</strong>{/if}
+      </p>
+    {/if}
 
     {#if modo === "nuova" && archivio.dati.modelli.length}
       <div class="field-row">
