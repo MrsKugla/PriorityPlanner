@@ -1,3 +1,7 @@
+0.10.3 - [29/11/2026]
+    - Icona Android corretta: sfondo ardesia come la piastrella invece del bianco, disegno rimpicciolito dentro la maschera del launcher (rotonda o squadrata) invece di uscire dai bordi (file: src-tauri/app-icon-fg.svg, src-tauri/app-icon.json)
+    - Icone rigenerate da un solo manifest per Windows, Android e iOS; istruzioni in docs/sviluppo.md («Cambiare l'icona dell'app»), anche nel messaggio d'errore della build Android (file: build-android-alt.ps1)
+
 0.10.2 - [28/11/2026]
     - Nuovo campo data dell'app con il calendario dello stile al posto del selettore di sistema in tutte le date: scadenza, giorno dell'orario fisso, inizio e fine di una serie, feste e ferie; mostra «sab 6 dic 2026», il giorno scelto è pieno, oggi ha il bagliore, «Togli» svuota le date facoltative (file: src/components/CampoData.svelte, src/components/Calendario.svelte)
     - Il calendario si apre sopra le finestre e resta dentro lo schermo; Esc chiude solo il calendario, non la finestra

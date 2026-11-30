@@ -81,7 +81,7 @@ $KnownErrors = @(
     @{ Pattern = "error TS\d+|\[vite\].*error|Build failed in"
        Help = @('Errore nel codice dell''interfaccia (TypeScript/Vite), non nell''ambiente Android: vedi le righe "error" del log.') },
     @{ Pattern = "failed to open icon"
-       Help = @('Mancano le icone dell''app (src-tauri\icons).', 'ESEGUI: npm run tauri icon src-tauri\app-icon.svg') },
+       Help = @('Mancano le icone dell''app (src-tauri\icons).', 'ESEGUI: node node_modules/@tauri-apps/cli/tauri.js icon src-tauri/app-icon.json') },
     @{ Pattern = "error\[E\d+\]"
        Help = @('Errore di compilazione Rust nel codice dell''app, non un componente mancante: vedi le righe "error[E...]" del log.') }
 )
